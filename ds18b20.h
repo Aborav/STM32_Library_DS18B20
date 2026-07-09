@@ -54,7 +54,7 @@ extern "C" {
 #define DS18B20_DQ_1() LL_GPIO_SetOutputPin(DS18B20_DQ_GPIO_Port, DS18B20_DQ_Pin)
 #define DS18B20_DQ_0() LL_GPIO_ResetOutputPin(DS18B20_DQ_GPIO_Port, DS18B20_DQ_Pin)
 #define DS18B20_DQ_READ() LL_GPIO_IsInputPinSet(DS18B20_DQ_GPIO_Port, DS18B20_DQ_Pin)
-#define DS18B20_US_DELAY(del) DS18B20_DelayMicro(del)
+#define DS18B20_US_DELAY(us) DS18B20_DelayMicro(us)
 
 // Resolution
 //#define DS18B20_RES_9_BIT
@@ -109,6 +109,8 @@ extern "C" {
 __STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros);
 __STATIC_INLINE void DS18B20_WriteBit(uint8_t bit);
 __STATIC_INLINE uint8_t DS18B20_ReadBit(void);
+static void DS18B20_WriteByte(uint8_t data);
+static uint8_t DS18B20_ReadByte(void);
 */
 uint8_t DS18B20_ResetAndCheck(void);
 void DS18B20_Init(void);
