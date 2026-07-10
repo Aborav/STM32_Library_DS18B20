@@ -1,6 +1,13 @@
 #include "ds18b20.h"
 
-// ==================== PRIVATE VARIABLES ====================
+// ==================== DEFINES ====================
+#define DS18B20_RESET_AND_CHECK()                                              \
+    do {                                                                       \
+        if (DS18B20_ResetAndCheck() != DS18B20_OK) {                           \
+            err_fl.reset_failed = 1;                                           \
+            return;                                                            \
+        }                                                                      \
+    } while (0)
 
 // ==================== PRIVATE FUNCTIONS ====================
 /**
@@ -9,7 +16,7 @@
  * @return     None.
  */
 __STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros) {
-    micros *= (SystemCoreClock / 1000000) / 9;
+    micros *= (SystemCoreClock / 1000000) / 12;
     // Wait till done
     while (micros--)
         ;
@@ -70,44 +77,90 @@ static uint8_t DS18B20_ReadByte(void) {
     return data;
 }
 // ==================== PUBLIC FUNCTIONS ====================
-
-/**
- * @brief DS18B20 init function
- * @param   None
- * @return  None
- * @note    Configuration defines in .h file will be applied here
- */
-void DS18B20_Init(void) {
-    DS18B20_ResetAndCheck();
-
-#ifdef DS18B20_ONE_SENSOR
-    DS18B20_WriteByte(DS18B20_CMD_SKIPROM);
-#endif
-
-#ifdef DS18B20_MULT_SENSORS
-#endif
-
-    DS18B20_WriteByte();
-}
-
 /**
  * @brief DS18B20 reset function
  * @param   None
- * @return  None
  */
-uint8_t DS18B20_ResetAndCheck(void) {
+ds18b20_status_var DS18B20_ResetAndCheck(void) {
     uint8_t presence = 0;
 
     // Reset pulse
     DS18B20_DQ_0();
     DS18B20_US_DELAY(500); // min 480 us
     DS18B20_DQ_1();
-    DS18B20_US_DELAY(150); // wait for response 60-240 us
+    DS18B20_US_DELAY(65); // wait for response 60-240 us
 
     // Read presence pulse
     presence = DS18B20_ReadBit();
 
     DS18B20_US_DELAY(500); // min 480 us
     DS18B20_DQ_1();        // release the bus
-    return presence;       // 0 - sensor present, 1 - no sensor
+    return presence ? DS18B20_ERR
+                    : DS18B20_OK; // 0 - sensor present, 1 - no sensor
+}
+
+/**
+ * @brief DS18B20 init function
+ * @param   None
+ * @note    Configuration defines in .h file will be applied here
+ */
+void DS18B20_Init(void) {
+    DS18B20_RESET_AND_CHECK();
+
+#ifdef DS18B20_ONE_SENSOR
+    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
+#endif
+
+#ifdef DS18B20_MULT_SENSORS
+    // set ROM
+#endif
+
+    DS18B20_WriteByte(DS18B20_CMD_WRITE_SCRATCH);
+    DS18B20_WriteByte(DS18B20_ALARM_HIGH_TEMP);
+    DS18B20_WriteByte(DS18B20_ALARM_LOW_TEMP);
+    DS18B20_WriteByte(DS18B20_RES);
+
+    // read scratch register and compare with software initalization
+}
+
+/**
+ * @brief  Request temperature measurement
+ */
+void DS18B20_TempRequest(void) {
+    DS18B20_RESET_AND_CHECK();
+
+#ifdef DS18B20_ONE_SENSOR
+    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
+#endif
+
+#ifdef DS18B20_MULT_SENSORS
+    // set ROM
+#endif
+
+    DS18B20_WriteByte(DS18B20_CMD_CONVERT_T);
+}
+
+void DS18B20_ReadScratchpad(uint8_t *data_arr) {
+    DS18B20_RESET_AND_CHECK();
+#ifdef DS18B20_ONE_SENSOR
+    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
+#endif
+
+#ifdef DS18B20_MULT_SENSORS
+    // set ROM
+#endif
+    DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
+    for (uint8_t i = 0; i < 8; i++) {
+        data_arr[i] = DS18B20_ReadByte();
+    }
+}
+
+/**
+ * @brief  Read error status
+ * @return  Error status
+ */
+uint8_t DS18B20_ReadError(void) {
+    uint8_t log = 0;
+    log |= err_fl.reset_failed << 0;
+    return log;
 }
