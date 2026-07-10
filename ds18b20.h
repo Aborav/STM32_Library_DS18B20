@@ -61,10 +61,10 @@ extern "C" {
 #define DS18B20_US_DELAY(us) DS18B20_DelayMicro(us)
 
 // Resolution
-// #define DS18B20_RES_9_BIT //94ms conversion time
+#define DS18B20_RES_9_BIT // 94ms conversion time
 // #define DS18B20_RES_10_BIT //188ms conversion time
 // #define DS18B20_RES_11_BIT //375ms conversion time
-#define DS18B20_RES_12_BIT // 750ms conversion time
+// #define DS18B20_RES_12_BIT // 750ms conversion time
 
 // Quantity of sensors on the bus
 #define DS18B20_ONE_SENSOR
@@ -154,6 +154,7 @@ void DS18B20_Init(void);
 void DS18B20_TempRequest(void);
 void DS18B20_ReadScratchpad(uint8_t *data_arr);
 uint8_t DS18B20_ReadError(void);
+int8_t DS18B20_ReadTemp(void);
 
 #ifdef __cplusplus
 }

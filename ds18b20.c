@@ -16,10 +16,25 @@
  * @return     None.
  */
 __STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros) {
-    micros *= (SystemCoreClock / 1000000) / 12;
+    micros *= (SystemCoreClock / 1000000) / 14;
     // Wait till done
-    while (micros--)
-        ;
+    volatile uint32_t i = micros;
+    while (i--)
+        __NOP();
+    ;
+
+    /*     // For 48 MHz: 16 iterations per microsecond
+        uint32_t count = micros * 16;
+
+        __asm__ volatile (
+            "1: \n"
+            "   sub %0, #1 \n"       // Decrement (doesn't set flags)
+            "   cmp %0, #0 \n"       // Compare with zero
+            "   bne 1b      \n"      // Branch if not equal
+            : "+r" (count)
+            :
+            : "cc"
+        ); */
 }
 
 /**
@@ -140,6 +155,12 @@ void DS18B20_TempRequest(void) {
     DS18B20_WriteByte(DS18B20_CMD_CONVERT_T);
 }
 
+/**
+ * @brief  Read scratchpad
+ * @param  data_arr: pointer to array !!! 9 bytes !!! where the read data will
+ * be stored
+ * @retval None
+ */
 void DS18B20_ReadScratchpad(uint8_t *data_arr) {
     DS18B20_RESET_AND_CHECK();
 #ifdef DS18B20_ONE_SENSOR
@@ -150,7 +171,7 @@ void DS18B20_ReadScratchpad(uint8_t *data_arr) {
     // set ROM
 #endif
     DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
-    for (uint8_t i = 0; i < 8; i++) {
+    for (uint8_t i = 0; i < 9; i++) {
         data_arr[i] = DS18B20_ReadByte();
     }
 }
@@ -163,4 +184,33 @@ uint8_t DS18B20_ReadError(void) {
     uint8_t log = 0;
     log |= err_fl.reset_failed << 0;
     return log;
+}
+
+/**
+ * @brief  Read temperature
+ * @return Temperature in Celsius (int8_t)
+ * @note accuracy of DS18B20 is 0.5°C
+ * no profit for me to use float
+ */
+int8_t DS18B20_ReadTemp(void) {
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        err_fl.reset_failed = 1;
+    }
+
+#ifdef DS18B20_ONE_SENSOR
+    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
+#endif
+
+#ifdef DS18B20_MULT_SENSORS
+    // set ROM
+#endif
+
+    uint8_t temp[2];
+    DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
+    for (uint8_t i = 0; i < 2; i++) {
+        temp[i] = DS18B20_ReadByte();
+    }
+    DS18B20_ResetAndCheck();
+
+    return temp[0] >> 4 | temp[1] << 4;
 }
