@@ -121,21 +121,11 @@ ds18b20_status_var DS18B20_ResetAndCheck(void) {
  */
 void DS18B20_Init(void) {
     DS18B20_RESET_AND_CHECK();
-
-#ifdef DS18B20_ONE_SENSOR
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
-#endif
-
-#ifdef DS18B20_MULT_SENSORS
-    // set ROM
-#endif
-
     DS18B20_WriteByte(DS18B20_CMD_WRITE_SCRATCH);
     DS18B20_WriteByte(DS18B20_ALARM_HIGH_TEMP);
     DS18B20_WriteByte(DS18B20_ALARM_LOW_TEMP);
     DS18B20_WriteByte(DS18B20_RES);
-
-    // read scratch register and compare with software initalization
 }
 
 /**
@@ -143,15 +133,7 @@ void DS18B20_Init(void) {
  */
 void DS18B20_TempRequest(void) {
     DS18B20_RESET_AND_CHECK();
-
-#ifdef DS18B20_ONE_SENSOR
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
-#endif
-
-#ifdef DS18B20_MULT_SENSORS
-    // set ROM
-#endif
-
     DS18B20_WriteByte(DS18B20_CMD_CONVERT_T);
 }
 
@@ -163,13 +145,7 @@ void DS18B20_TempRequest(void) {
  */
 void DS18B20_ReadScratchpad(uint8_t *data_arr) {
     DS18B20_RESET_AND_CHECK();
-#ifdef DS18B20_ONE_SENSOR
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
-#endif
-
-#ifdef DS18B20_MULT_SENSORS
-    // set ROM
-#endif
     DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
     for (uint8_t i = 0; i < 9; i++) {
         data_arr[i] = DS18B20_ReadByte();
@@ -196,16 +172,9 @@ int8_t DS18B20_ReadTemp(void) {
     if (DS18B20_ResetAndCheck() != DS18B20_OK) {
         err_fl.reset_failed = 1;
     }
-
-#ifdef DS18B20_ONE_SENSOR
-    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
-#endif
-
-#ifdef DS18B20_MULT_SENSORS
-    // set ROM
-#endif
-
     uint8_t temp[2];
+
+    DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
     DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
     for (uint8_t i = 0; i < 2; i++) {
         temp[i] = DS18B20_ReadByte();
@@ -213,4 +182,24 @@ int8_t DS18B20_ReadTemp(void) {
     DS18B20_ResetAndCheck();
 
     return temp[0] >> 4 | temp[1] << 4;
+}
+
+/**
+ * @brief Read the ID of a sensor
+ * @param data_arr array to store the sensor's ID
+ * @return none
+ * @note only 1 sensor at the bus
+ */
+void DS18B20_ReadID(uint8_t *data_arr) {
+    DS18B20_RESET_AND_CHECK();
+    DS18B20_WriteByte(DS18B20_CMD_READ_ROM);
+    for (uint8_t i = 0; i < 8; i++) {
+        data_arr[i] = DS18B20_ReadByte();
+
+        // check if the sensor is a DS18B20
+        if (data_arr[0] != 0x28) {
+            err_fl.wrong_id = 1;
+            return;
+        }
+    }
 }

@@ -66,10 +66,6 @@ extern "C" {
 // #define DS18B20_RES_11_BIT //375ms conversion time
 // #define DS18B20_RES_12_BIT // 750ms conversion time
 
-// Quantity of sensors on the bus
-#define DS18B20_ONE_SENSOR
-// #define DS18B20_MULT_SENSORS
-
 // Alarms
 #define DS18B20_ALARM_HIGH_TEMP 125
 #define DS18B20_ALARM_LOW_TEMP -55
@@ -127,6 +123,10 @@ extern "C" {
 #define DS18B20_RES 0b01111111
 #endif
 
+// Error
+#define DS18B20_ERR_PRES 0
+#define DS18B20_ERR_WRONG_ID 1
+
 /*==================== TypeDef/ Enum / Variables ====================*/
 typedef enum {
     DS18B20_OK = 0,
@@ -134,27 +134,26 @@ typedef enum {
 } ds18b20_status_var;
 
 typedef struct {
-    unsigned reset_failed : 1;
-    unsigned reserved : 7;
-} ds18b20_err_flags;
-
-static ds18b20_err_flags err_fl = {0};
+    uint64_t id; ///< ID of the sensor
+    uint8_t err_var; ///< Error flags
+} ds18b20_sens;
 
 /*==================== FUNCTION PROTOTYPES ====================*/
 
-/* Static functions
-__STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros);
-__STATIC_INLINE void DS18B20_WriteBit(uint8_t bit);
-__STATIC_INLINE uint8_t DS18B20_ReadBit(void);
-static void DS18B20_WriteByte(uint8_t data);
-static uint8_t DS18B20_ReadByte(void);
-*/
+// Static functions
+//__STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros);
+//__STATIC_INLINE void DS18B20_WriteBit(uint8_t bit);
+//__STATIC_INLINE uint8_t DS18B20_ReadBit(void);
+//static void DS18B20_WriteByte(uint8_t data);
+//static uint8_t DS18B20_ReadByte(void);
+
 ds18b20_status_var DS18B20_ResetAndCheck(void);
 void DS18B20_Init(void);
 void DS18B20_TempRequest(void);
 void DS18B20_ReadScratchpad(uint8_t *data_arr);
 uint8_t DS18B20_ReadError(void);
 int8_t DS18B20_ReadTemp(void);
+void DS18B20_ReadID(uint8_t *data_arr);
 
 #ifdef __cplusplus
 }
