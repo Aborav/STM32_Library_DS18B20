@@ -6,41 +6,10 @@
 /*
  * SHORT INSTRUCTION FOR USE:
  * ==========================
- * 1. Configure your MCU system clock
- * 2. In this file configure:
- *    - GPIO port and pin for DQ line
- *    - Select resolution (uncomment one): //DS18B20_RES_9_BIT,
- * //DS18B20_RES_10_BIT,
- *      //DS18B20_RES_11_BIT, //DS18B20_RES_12_BIT
- *    - Select sensor mode: //DS18B20_ONE_SENSOR or //DS18B20_MULT_SENSORS
- *    - Optional: //DS18B20_USE_ALARM for alarm functions
- *    - Optional: //DS18B20_USE_CRC for CRC checking
- * 3. Initialize: DS18B20_Init()
- * 4. Get temperature: int32_t temp = DS18B20_GetTemperature()
- *    Temperature is in 1/10000 degrees Celsius (for integer arithmetic without
- * float) Example: temp = 160000 means 16.0000°C, temp = -10000 means -1.0000°C
- *    Or use direct 1/16 format: int16_t temp = DS18B20_GetTemperatureRaw()
- *
- * EXAMPLE:
- * ========
- * #include "ds18b20.h"
- *
- * int main(void)
- * {
- *     // System init...
- *     DS18B20_Init();
- *
- *     while(1)
- *     {
- *         int32_t temp = DS18B20_GetTemperature();
- *         // Temperature in 1/10000 °C
- *         int32_t whole = temp / 10000;
- *         int32_t frac = temp % 10000;
- *         printf("Temperature: %d.%04d °C\r\n", whole, frac);
- *
- *         DS18B20_US_DELAY(1000000);
- *     }
- * }
+ * 1. Configure delay function DS18B20_DelayMicro
+ * 2. Configure GPIO
+ * 3. Choose resolution
+ * 4. Read ID if you use more than one sensor
  */
 
 #ifdef __cplusplus
@@ -48,6 +17,8 @@ extern "C" {
 #endif
 
 #include "main.h"
+#include <stdint.h>
+#include <string.h>
 
 /*==================== CONFIG ====================*/
 
@@ -133,27 +104,27 @@ typedef enum {
     DS18B20_ERR = 1,
 } ds18b20_status_var;
 
-typedef struct {
-    uint64_t id; ///< ID of the sensor
-    uint8_t err_var; ///< Error flags
-} ds18b20_sens;
-
 /*==================== FUNCTION PROTOTYPES ====================*/
 
 // Static functions
 //__STATIC_INLINE void DS18B20_DelayMicro(__IO uint32_t micros);
 //__STATIC_INLINE void DS18B20_WriteBit(uint8_t bit);
 //__STATIC_INLINE uint8_t DS18B20_ReadBit(void);
-//static void DS18B20_WriteByte(uint8_t data);
-//static uint8_t DS18B20_ReadByte(void);
+// static void DS18B20_WriteByte(uint8_t data);
+// static uint8_t DS18B20_ReadByte(void);
 
+// Single sensor in use
 ds18b20_status_var DS18B20_ResetAndCheck(void);
 void DS18B20_Init(void);
 void DS18B20_TempRequest(void);
 void DS18B20_ReadScratchpad(uint8_t *data_arr);
-uint8_t DS18B20_ReadError(void);
 int8_t DS18B20_ReadTemp(void);
-void DS18B20_ReadID(uint8_t *data_arr);
+void DS18B20_ReadID(uint8_t *id);
+
+// Multiple sensors in use
+void DS18B20_MULT_Init(uint8_t *id);
+void DS18B20_MULT_TempRequest(uint8_t *id);
+int8_t DS18B20_MULT_ReadTemp(uint8_t *id);
 
 #ifdef __cplusplus
 }

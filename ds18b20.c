@@ -1,13 +1,6 @@
 #include "ds18b20.h"
 
 // ==================== DEFINES ====================
-#define DS18B20_RESET_AND_CHECK()                                              \
-    do {                                                                       \
-        if (DS18B20_ResetAndCheck() != DS18B20_OK) {                           \
-            err_fl.reset_failed = 1;                                           \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
 
 // ==================== PRIVATE FUNCTIONS ====================
 /**
@@ -91,7 +84,7 @@ static uint8_t DS18B20_ReadByte(void) {
 
     return data;
 }
-// ==================== PUBLIC FUNCTIONS ====================
+/*=============SIGNLE SENSOR SUPPORT=======================*/
 /**
  * @brief DS18B20 reset function
  * @param   None
@@ -106,7 +99,7 @@ ds18b20_status_var DS18B20_ResetAndCheck(void) {
     DS18B20_US_DELAY(65); // wait for response 60-240 us
 
     // Read presence pulse
-    presence = DS18B20_ReadBit();
+    presence = DS18B20_DQ_READ();
 
     DS18B20_US_DELAY(500); // min 480 us
     DS18B20_DQ_1();        // release the bus
@@ -120,7 +113,9 @@ ds18b20_status_var DS18B20_ResetAndCheck(void) {
  * @note    Configuration defines in .h file will be applied here
  */
 void DS18B20_Init(void) {
-    DS18B20_RESET_AND_CHECK();
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        return;
+    }
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
     DS18B20_WriteByte(DS18B20_CMD_WRITE_SCRATCH);
     DS18B20_WriteByte(DS18B20_ALARM_HIGH_TEMP);
@@ -132,7 +127,9 @@ void DS18B20_Init(void) {
  * @brief  Request temperature measurement
  */
 void DS18B20_TempRequest(void) {
-    DS18B20_RESET_AND_CHECK();
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        return;
+    }
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
     DS18B20_WriteByte(DS18B20_CMD_CONVERT_T);
 }
@@ -144,7 +141,12 @@ void DS18B20_TempRequest(void) {
  * @retval None
  */
 void DS18B20_ReadScratchpad(uint8_t *data_arr) {
-    DS18B20_RESET_AND_CHECK();
+    if (data_arr == NULL)
+        return;
+
+    if (DS18B20_ResetAndCheck() != DS18B20_OK)
+        return;
+
     DS18B20_WriteByte(DS18B20_CMD_SKIP_ROM);
     DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
     for (uint8_t i = 0; i < 9; i++) {
@@ -158,19 +160,19 @@ void DS18B20_ReadScratchpad(uint8_t *data_arr) {
  */
 uint8_t DS18B20_ReadError(void) {
     uint8_t log = 0;
-    log |= err_fl.reset_failed << 0;
     return log;
 }
 
 /**
  * @brief  Read temperature
  * @return Temperature in Celsius (int8_t)
+ * -1 if no sensor detected after reset
  * @note accuracy of DS18B20 is 0.5°C
  * no profit for me to use float
  */
 int8_t DS18B20_ReadTemp(void) {
     if (DS18B20_ResetAndCheck() != DS18B20_OK) {
-        err_fl.reset_failed = 1;
+        return -1;
     }
     uint8_t temp[2];
 
@@ -186,20 +188,109 @@ int8_t DS18B20_ReadTemp(void) {
 
 /**
  * @brief Read the ID of a sensor
- * @param data_arr array to store the sensor's ID
+ * @param[out] id pointer to store ID
  * @return none
  * @note only 1 sensor at the bus
  */
-void DS18B20_ReadID(uint8_t *data_arr) {
-    DS18B20_RESET_AND_CHECK();
+void DS18B20_ReadID(uint8_t *id) {
+    if (id == NULL)
+        return;
+
+    if (DS18B20_ResetAndCheck() != DS18B20_OK)
+        return;
+
     DS18B20_WriteByte(DS18B20_CMD_READ_ROM);
     for (uint8_t i = 0; i < 8; i++) {
-        data_arr[i] = DS18B20_ReadByte();
+        id[i] = DS18B20_ReadByte();
 
         // check if the sensor is a DS18B20
-        if (data_arr[0] != 0x28) {
-            err_fl.wrong_id = 1;
+        if (id[0] != 0x28) {
+            memset(id, 0, 8);  // clear id array
+            DS18B20_ResetAndCheck();
             return;
         }
     }
+
+    __NOP();
+}
+
+/*=============MULTIPLE SENSOR SUPPORT=======================*/
+/**
+ * @brief Initialize multiple sensors on the bus
+ * @param[in] id sensor ID to initialize
+ * @return none
+ */
+void DS18B20_MULT_Init(uint8_t *id) {
+    if (id == NULL)
+        return;
+
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        return;
+    }
+
+    // set the ID
+    DS18B20_WriteByte(DS18B20_CMD_MATCH_ROM);
+    for (uint8_t i = 0; i < 8; i++) {
+        DS18B20_WriteByte((uint8_t)id[i]);
+    }
+
+    // Push configuration
+    DS18B20_WriteByte(DS18B20_CMD_WRITE_SCRATCH);
+    DS18B20_WriteByte(DS18B20_ALARM_HIGH_TEMP);
+    DS18B20_WriteByte(DS18B20_ALARM_LOW_TEMP);
+    DS18B20_WriteByte(DS18B20_RES);
+}
+
+/**
+ * @brief Request temperature from sensor
+ * @param[in] id pointer to the ID of the sensor
+ * @return none
+ */
+void DS18B20_MULT_TempRequest(uint8_t *id) {
+    if (id == NULL)
+        return;
+
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        return;
+    }
+
+    // set the ID
+    DS18B20_WriteByte(DS18B20_CMD_MATCH_ROM);
+    for (uint8_t i = 0; i < 8; i++) {
+        DS18B20_WriteByte((uint8_t)id[i]);
+    }
+
+    DS18B20_WriteByte(DS18B20_CMD_CONVERT_T);
+}
+
+/**
+ * @brief Read temperature from sensor
+ * @param[in] id pointer to the ID of the sensor
+ * @return temperature in int8_t
+ * if error return -1
+ */
+int8_t DS18B20_MULT_ReadTemp(uint8_t *id) {
+    if (id == NULL)
+        return -1;
+
+    if (DS18B20_ResetAndCheck() != DS18B20_OK) {
+        return -1;
+    }
+
+    uint8_t temp[2];
+
+    // set the ID
+    DS18B20_WriteByte(DS18B20_CMD_MATCH_ROM);
+    for (uint8_t i = 0; i < 8; i++) {
+        DS18B20_WriteByte((uint8_t)id[i]);
+    }
+
+    // read temperature
+    DS18B20_WriteByte(DS18B20_CMD_READ_SCRATCH);
+    for (uint8_t i = 0; i < 2; i++) {
+        temp[i] = DS18B20_ReadByte();
+    }
+    DS18B20_ResetAndCheck();
+
+    return temp[0] >> 4 | temp[1] << 4;
 }
