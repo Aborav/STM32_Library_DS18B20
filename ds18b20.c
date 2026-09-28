@@ -172,7 +172,7 @@ uint8_t DS18B20_ReadError(void) {
  */
 int8_t DS18B20_ReadTemp(void) {
     if (DS18B20_ResetAndCheck() != DS18B20_OK) {
-        return -1;
+        return -126;
     }
     uint8_t temp[2];
 
